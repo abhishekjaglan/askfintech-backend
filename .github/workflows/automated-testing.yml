@@ -1,0 +1,131 @@
+name: "PR Test Automation"
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "src/**"
+      - "!src/__tests__/**"  # Exclude test directory to prevent infinite loops
+      - "package.json"
+      - "jest.config.js"
+      - "tsconfig.json"
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+jobs:
+  invoke-copilot-agent:
+    name: Invoke Copilot Test Agent
+    runs-on: ubuntu-latest
+    steps:
+      # Check if we already invoked Copilot (prevent duplicate invocations)
+      - name: Check if Copilot already invoked
+        id: check-invoked
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+            
+            const alreadyInvoked = comments.some(c => 
+              c.body.includes('## 🤖 Copilot Test Agent') || 
+              c.body.includes('Use the **test-specialist** agent')
+            );
+            
+            console.log(`Already invoked: ${alreadyInvoked}`);
+            return alreadyInvoked;
+          result-encoding: string
+
+      - name: Post instructions for manual Copilot invocation
+        if: steps.check-invoked.outputs.result == 'false'
+        uses: actions/github-script@v7
+        env:
+          COPILOT_PAT: ${{ secrets.COPILOT_PAT }}
+        with:
+          github-token: ${{ secrets.COPILOT_PAT || secrets.GITHUB_TOKEN }}
+          script: |
+            const body = [
+              '## 🤖 Copilot Test Agent — Manual Invocation',
+              '',
+              '',
+              '',
+              '---',
+              '',
+              '@copilot',
+              '',
+              'Use the **test-specialist** agent for this task.',
+              '',
+              '## Task: Analyze, Write Tests, Execute & Report Results',
+              '',
+              'A PR has been opened/updated. Please perform the full testing lifecycle:',
+              '',
+              '### Step 1 — Analyze',
+              '- Read the source files in `src/` to understand all code paths',
+              '- Review existing tests in `src/__tests__/` and identify coverage gaps',
+              '',
+              '### Step 2 — Write / Update Tests',
+              '- Write new or update existing tests ONLY in `src/__tests__/`',
+              '- Cover all branches, edge cases, and error paths',
+              '- Use Jest + Supertest, follow AAA pattern (Arrange → Act → Assert)',
+              '',
+              '### Step 3 — Execute Tests',
+              '- Run `npm run test:coverage` to execute all tests with coverage',
+              '- If any tests fail, fix them and re-run until all pass',
+              '- Capture the full test output and coverage report',
+              '',
+              '### Step 4 — Report Results',
+              '**CRITICAL:** Post a detailed PR comment with test results on the **PARENT PR**',
+              '(the original PR where this @copilot mention was posted, NOT the child PR you create).',
+              '',
+              'The comment MUST include:',
+              '- ✅/❌ Overall pass/fail status',
+              '- 📊 Coverage table with percentages (statements, branches, functions, lines)',
+              '- 📋 Total test suites and test cases',
+              '- 📝 List of all test files with their status',
+              '- ⏱️ Execution time',
+              '',
+              'Format the comment like this:',
+              '',
+              '  ```',
+              '  ## 🧪 Test Results',
+              '  ',
+              '  ✅ **All tests passed!** (or ❌ **X tests failed**)',
+              '  ',
+              '  ### 📊 Coverage',
+              '  | Metric     | Coverage |',
+              '  |------------|----------|',
+              '  | Statements | X%       |',
+              '  | Branches   | X%       |',
+              '  | Functions  | X%       |',
+              '  | Lines      | X%       |',
+              '  ',
+              '  ### 📋 Summary',
+              '  - **Test Suites:** X passed, X total',
+              '  - **Test Cases:** X passed, X total',
+              '  - **Duration:** Xs',
+              '  ```',
+              '',
+              '### Constraints',
+              '- ONLY modify files inside `src/__tests__/`',
+              '- ONLY run: `npm test`, `npm run test:coverage`, `npx jest <file>`, `npx jest --verbose`',
+              '- Do NOT create additional files (no TEST_SUMMARY.md, no test-results.txt, no extra files)',
+              '- Do NOT modify source code in `src/*.ts`',
+              '- Do NOT install new packages or modify `package.json`',
+              '- Do NOT modify workflow files, `tsconfig.json`, or `jest.config.js`',
+              '',
+              '---',
+              '',
+              '> 📝 **Copy the @copilot section above** and post it as a new comment to invoke the agent.',
+            ].join('\n');
+
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body,
+            });
