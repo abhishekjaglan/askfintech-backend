@@ -1,0 +1,33 @@
+{
+  "name": "e2e-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "docker:up": "docker compose -f docker-compose.test.yml up --wait",
+    "docker:down": "docker compose -f docker-compose.test.yml down -v",
+    "seed": "tsx fixtures/seed-database.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:auth": "vitest run tests/auth/",
+    "test:users": "vitest run tests/users/",
+    "test:rbac": "vitest run tests/rbac/",
+    "test:chat": "vitest run tests/chat/",
+    "test:dash": "vitest run tests/dashboards/",
+    "test:jira": "vitest run tests/jira-intake/",
+    "test:integ": "vitest run tests/integration/",
+    "test:coverage": "vitest run --coverage"
+  },
+  "devDependencies": {
+    "@types/bcrypt": "^6.0.0",
+    "@types/supertest": "^6.0.3",
+    "bcrypt": "^6.0.0",
+    "dotenv": "^17.2.3",
+    "ioredis": "^5.10.0",
+    "mongoose": "^6.12.8",
+    "msw": "^2.7.0",
+    "pg": "^8.17.2",
+    "supertest": "^7.2.2",
+    "tsx": "^4.19.0",
+    "vitest": "^3.1.0"
+  }
+}
