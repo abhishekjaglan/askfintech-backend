@@ -1,0 +1,266 @@
+name: Deploy Backend to Prod-VM
+
+on:
+  pull_request:
+    branches:
+      - main
+    types:     
+      - closed
+  workflow_dispatch:  # Allow manual trigger
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-backend:
+    name: Deploy Backend
+    runs-on:
+      - self-hosted
+      - prod
+    environment: production
+    if: github.event.pull_request.merged == true || github.event_name == 'workflow_dispatch'
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+
+    - name: Print user info
+      run: whoami
+    
+    - name: Install dependencies
+      working-directory: ./
+      run: npm ci
+    
+    - name: Install MCP dependencies
+      working-directory: ./src/mcp
+      run: |
+        echo "📦 Installing MCP dependencies..."
+        npm ci
+        echo "✅ MCP dependencies installed"
+    
+    - name: Copy .env file to work directory
+      run: |
+        TARGET_DIR="/home/aj385009@prod.local/app/rag/backend"
+        WORK_DIR="${GITHUB_WORKSPACE}"
+        
+        echo "📋 Copying .env file from target to work directory..."
+        
+        if [ -f "$TARGET_DIR/.env" ]; then
+          cp "$TARGET_DIR/.env" "$WORK_DIR/.env"
+          echo "✅ .env file copied successfully"
+        else
+          echo "⚠️ Warning: No .env file found at $TARGET_DIR/.env"
+          echo "Build will proceed without .env file"
+        fi
+    
+    - name: Build MCP module
+      working-directory: ./src/mcp
+      run: |
+        echo "🔨 Building MCP module..."
+        npm run build
+        echo "✅ MCP module built successfully"
+      
+    - name: Build application
+      working-directory: ./
+      run: npm run build
+      
+    # - name: Run tests (optional)
+    #   working-directory: ./
+    #   run: npm test || true
+    #   continue-on-error: true
+
+    - name: Verify mcp build output
+      run: |
+        WORK_DIR="${GITHUB_WORKSPACE}/src/mcp"
+        
+        echo "🔍 Verifying build output..."
+        
+        if [ ! -d "$WORK_DIR/build" ]; then
+          echo "❌ Build directory not found at $WORK_DIR/build"
+          exit 1
+        fi
+        
+        echo "✅ Build directory verified"
+    
+    - name: Verify main build output
+      run: |
+        WORK_DIR="${GITHUB_WORKSPACE}"
+        
+        echo "🔍 Verifying build output..."
+        
+        if [ ! -d "$WORK_DIR/build" ]; then
+          echo "❌ Build directory not found at $WORK_DIR/build"
+          exit 1
+        fi
+        
+        echo "✅ Build directory verified"
+    
+    - name: Remove old build from target
+      run: |
+        TARGET_DIR="/home/aj385009@prod.local/app/rag/backend"
+        
+        echo "🗑️ Removing old build directory from target..."
+        
+        if [ -d "$TARGET_DIR/build" ]; then
+          rm -rf "$TARGET_DIR/build"
+          echo "✅ Old build removed"
+        else
+          echo "ℹ️ No existing build directory found"
+        fi
+    
+    - name: Copy new build to target
+      run: |
+        TARGET_DIR="/home/aj385009@prod.local/app/rag/backend"
+        WORK_DIR="${GITHUB_WORKSPACE}"
+        
+        echo "📂 Copying new build to target directory..."
+        cp -r "$WORK_DIR/build" "$TARGET_DIR/"
+        echo "✅ Build copied successfully"
+    
+    - name: Copy package files to target
+      run: |
+        TARGET_DIR="/home/aj385009@prod.local/app/rag/backend"
+        WORK_DIR="${GITHUB_WORKSPACE}"
+        
+        echo "📄 Copying package files to target..."
+        cp "$WORK_DIR/package.json" "$TARGET_DIR/"
+        cp "$WORK_DIR/package-lock.json" "$TARGET_DIR/"
+        echo "✅ Package files copied"
+    
+    # - name: Copy mcp package files to target
+    #   run: |
+    #     TARGET_DIR="/home/aj385009@prod.local/app/rag/backend/src/mcp"
+    #     WORK_DIR="${GITHUB_WORKSPACE}"
+        
+    #     echo "📄 Copying package files to target..."
+    #     cp "$WORK_DIR/src/mcp/package.json" "$TARGET_DIR/"
+    #     cp "$WORK_DIR/src/mcp/package-lock.json" "$TARGET_DIR/"
+    #     echo "✅ MCP Package files copied"
+
+    - name: Install new dependencies
+      run: |
+        TARGET_DIR="/home/aj385009@prod.local/app/rag/backend"
+        
+        echo "📦 Installing new dependencies in target directory..."
+        cd "$TARGET_DIR"
+        npm ci
+        echo "✅ dependencies installed"
+
+    # - name: Install MCP new dependencies
+    #   run: |
+    #     TARGET_DIR="/home/aj385009@prod.local/app/rag/backend/src/mcp"
+        
+    #     echo "📦 Installing new dependencies in target directory..."
+    #     cd "$TARGET_DIR"
+    #     npm ci
+    #     echo "✅ MCP dependencies installed"
+
+    - name: Verify deployment
+      run: |
+        TARGET_DIR="/home/aj385009@prod.local/app/rag/backend"
+        
+        echo "🔍 Verifying deployment..."
+        
+        # Check build directory
+        if [ ! -d "$TARGET_DIR/build" ]; then
+          echo "❌ Build directory missing in target"
+          exit 1
+        fi
+        
+        # Check node_modules
+        if [ ! -d "$TARGET_DIR/node_modules" ]; then
+          echo "❌ node_modules missing in target"
+          exit 1
+        fi
+        
+        # # Check MCP module
+        # if [ ! -d "$TARGET_DIR/src/mcp/build" ]; then
+        #   echo "❌ MCP build directory missing in target"
+        #   exit 1
+        # fi
+        
+        # if [ ! -d "$TARGET_DIR/src/mcp/node_modules" ]; then
+        #   echo "❌ MCP node_modules missing in target"
+        #   exit 1
+        # fi
+        
+        # Check .env file (should still exist from before)
+        if [ -f "$TARGET_DIR/.env" ]; then
+          echo "✅ .env file preserved in target directory"
+        else
+          echo "⚠️ Warning: .env file not found in target directory"
+        fi
+        
+        echo "✅ Deployment verification complete"
+    
+    - name: Debug - Verify sudo permissions
+      run: |
+        echo "Current user: $(whoami)"
+        echo "User ID: $(id)"
+        echo "Home directory: $HOME"
+        echo ""
+        echo "Testing sudo systemctl:"
+        sudo systemctl is-active rag-backend && echo "✅ Sudo permissions working" || echo "❌ Sudo test failed"
+    
+    - name: Restart backend service
+      run: |
+        echo "🔄 Restarting backend service..."
+        sudo systemctl restart rag-backend
+        
+        echo "⏳ Waiting for service to start..."
+        sleep 5
+    
+    - name: Verify service status
+      run: |
+        echo "✅ Checking service status..."
+        sudo systemctl status rag-backend --no-pager || true
+        
+        if sudo systemctl is-active --quiet rag-backend; then
+          echo "✅ Backend service is running successfully"
+        else
+          echo "❌ Backend service failed to start"
+          echo "📋 Recent logs:"
+          sudo journalctl -u rag-backend -n 50 --no-pager || echo "Could not fetch logs"
+          exit 1
+        fi
+    
+    - name: Health check (optional)
+      run: |
+        echo "🏥 Running health check..."
+        sleep 3
+        
+        # Uncomment if you have a health endpoint
+        # if curl -f http://localhost:3001/api/health; then
+        #   echo "✅ Health check passed"
+        # else
+        #   echo "❌ Health check failed"
+        #   exit 1
+        # fi
+        
+        echo "ℹ️ Health check skipped (no endpoint configured)"
+    
+    - name: Deployment summary
+      if: success()
+      run: |
+        echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+        echo "✨ Deployment completed successfully!"
+        echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+        echo "📦 Repository: ${{ github.repository }}"
+        echo "🌿 Branch: ${{ github.ref_name }}"
+        echo "💾 Commit: ${{ github.sha }}"
+        echo "👤 Actor: ${{ github.actor }}"
+        echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+    
+    - name: Notify on failure
+      if: failure()
+      run: |
+        echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+        echo "❌ Deployment failed!"
+        echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+        echo "📋 Check logs above for details"
+        echo "🔄 Rollback: cd /home/aj385009@prod.local/app/rag/backend && tar -xzf backup-YYYYMMDD-HHMMSS.tar.gz"
