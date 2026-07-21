@@ -1,0 +1,28 @@
+# This file defines the environment setup steps for the GitHub Copilot Coding Agent.
+# It runs BEFORE the agent starts working on any task in this repository.
+# Docs: https://docs.github.com/en/copilot/using-github-copilot/using-copilot-coding-agent
+
+name: "Copilot Setup Steps"
+
+on: workflow_dispatch
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Compile TypeScript
+        run: npx tsc --noEmit
