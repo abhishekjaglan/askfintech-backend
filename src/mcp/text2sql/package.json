@@ -1,0 +1,25 @@
+{
+  "name": "text2sql-mcp-server",
+  "version": "1.0.0",
+  "description": "Text-to-SQL MCP server with decomposed query tools",
+  "main": "build/index.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node build/index.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "dotenv": "^17.4.2",
+    "pg": "^8.11.0",
+    "pgsql-parser": "^13.16.0"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.11.0",
+    "@types/node": "^25.9.1",
+    "typescript": "^5.4.0"
+  }
+}

@@ -1,0 +1,10 @@
+export const TOKEN_LIMITS = {
+    CONTEXT_WINDOW: 128000,
+    MAX_CHUNK_SIZE: 90000,
+    RESERVE_FOR_PROCESSING: 20000,  // 2K system + 1K query + 16K response + 1K buffer
+    MAX_SUMMARY_PER_CHUNK: 4000,
+    MAX_FINAL_RESPONSE: 16000,  // Model max is 16384, using 16000 to be safe
+    SYSTEM_PROMPT_RESERVE: 2000,
+    USER_QUERY_RESERVE: 1000,
+    AVAILABLE_FOR_CHUNKS: 108000  // 128K - 20K reserve
+} as const;
